@@ -1,6 +1,5 @@
 
 import time
-import torch
 
 from ai_engine.model_loader import load_model
 
@@ -11,8 +10,9 @@ class TranslationEngine:
 
         self.tokenizer, self.model, self.device = load_model()
 
-        self.model_name = "MarianMT SwitchOut p=0.02"
-
+        self.model_name = (
+            "MarianMT SwitchOut p=0.02 - CTranslate2"
+        )
 
     def translate(
         self,
@@ -35,14 +35,13 @@ class TranslationEngine:
         start_time = time.perf_counter()
 
         # Step 1: Tokenization
-        inputs = self.tokenizer(
+        input_ids = self.tokenizer.encode(
             text,
-            return_tensors="pt",
-            padding=True,
+            add_special_tokens=True,
             truncation=False
         )
 
-        input_tokens = inputs["input_ids"].shape[1]
+        input_tokens = len(input_ids)
 
         if input_tokens > 128:
             raise ValueError(
@@ -50,27 +49,28 @@ class TranslationEngine:
                 "Please split the text into shorter sentences."
             )
 
-        inputs = inputs.to(self.device)
+        source_tokens = self.tokenizer.convert_ids_to_tokens(
+            input_ids
+        )
 
-        # Step 2: Translation
-        generation_options = {
-            "num_beams": beam_size,
-            "max_new_tokens": max_new_tokens
-        }
-
-        if beam_size > 1:
-            generation_options["early_stopping"] = True
-
-        with torch.inference_mode():
-
-            outputs = self.model.generate(
-                **inputs,
-                **generation_options
-            )
+        # Step 2: Translation with CTranslate2
+        results = self.model.translate_batch(
+            [source_tokens],
+            beam_size=beam_size,
+            max_input_length=128,
+            max_decoding_length=max_new_tokens,
+            length_penalty=1.0
+        )
 
         # Step 3: Decoding
+        target_tokens = results[0].hypotheses[0]
+
+        output_ids = self.tokenizer.convert_tokens_to_ids(
+            target_tokens
+        )
+
         translated_text = self.tokenizer.decode(
-            outputs[0],
+            output_ids,
             skip_special_tokens=True
         )
 
@@ -87,7 +87,7 @@ class TranslationEngine:
             "model": self.model_name,
             "beam_size": beam_size,
             "input_tokens": input_tokens,
-            "output_tokens": int(outputs.shape[1]),
+            "output_tokens": len(target_tokens),
             "latency_ms": round(latency, 2),
             "device": str(self.device)
         }

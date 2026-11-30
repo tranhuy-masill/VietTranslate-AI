@@ -1,24 +1,27 @@
 
 import time
-import torch
+import ctranslate2
 
 from pathlib import Path
 from functools import lru_cache
-from transformers import MarianMTModel, MarianTokenizer
+from transformers import MarianTokenizer
 
 
-MODEL_DIR = Path(__file__).resolve().parent / "saved_model"
-
-DEVICE = torch.device(
-    "cuda" if torch.cuda.is_available() else "cpu"
+MODEL_DIR = (
+    Path(__file__).resolve().parent
+    / "models"
+    / "CT2_FP16"
 )
+
+DEVICE = "cpu"
+COMPUTE_TYPE = "float32"
 
 
 @lru_cache(maxsize=1)
 def load_model():
 
     print("=" * 50)
-    print("Loading MarianMT Translation Model")
+    print("Loading MarianMT SwitchOut CT2 Model")
     print("=" * 50)
 
     if not MODEL_DIR.is_dir():
@@ -33,23 +36,17 @@ def load_model():
         local_files_only=True
     )
 
-    model = MarianMTModel.from_pretrained(
+    model = ctranslate2.Translator(
         str(MODEL_DIR),
-        local_files_only=True
+        device=DEVICE,
+        compute_type=COMPUTE_TYPE
     )
-
-    model = model.to(DEVICE)
-    model.eval()
 
     load_time = time.perf_counter() - start_time
 
-    parameters = sum(
-        p.numel() for p in model.parameters()
-    )
-
     print(f"Model directory: {MODEL_DIR}")
     print(f"Device: {DEVICE}")
-    print(f"Parameters: {parameters:,}")
+    print(f"Compute type: {COMPUTE_TYPE}")
     print(f"Loading time: {load_time:.2f}s")
     print("Model loaded successfully!")
 

@@ -2,6 +2,7 @@
 from threading import Lock
 
 from ai_engine.translator import TranslationEngine
+from ai_engine.model_loader import COMPUTE_TYPE
 
 
 class TranslationService:
@@ -33,10 +34,9 @@ class TranslationService:
             "base_model": "Helsinki-NLP/opus-mt-en-vi",
             "method": "SwitchOut",
             "switchout_probability": 0.02,
-            "parameters": sum(
-                p.numel()
-                for p in self.engine.model.parameters()
-            ),
+            "parameters": 72150000,
+            "runtime": "CTranslate2",
+            "compute_type": COMPUTE_TYPE,
             "source_language": "English",
             "target_language": "Vietnamese",
             "device": str(self.engine.device),

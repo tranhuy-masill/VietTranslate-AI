@@ -23,3 +23,5 @@ uploads/
 .cache/
 *.log
 .ipynb_checkpoints/
+# Final MarianMT SwitchOut CT2 FP16
+!ai_engine/models/CT2_FP16/model.bin
